@@ -117,10 +117,10 @@ class KegiatanKelompokTest extends TestCase
 
         $this->assertIsArray($headers);
         $this->assertIsArray($row);
-        $this->assertSame(['Tanggal Kegiatan', 'Nama Kelompok', 'Jenis Kegiatan', 'Keterangan'], $headers);
+        $this->assertSame(['Tanggal', 'Nama Kelompok', 'Jenis Kegiatan', 'Keterangan'], $headers);
         $exportedCsv = array_combine($headers, $row);
         $this->assertIsArray($exportedCsv);
-        $this->assertSame(today()->toDateString(), $exportedCsv['Tanggal Kegiatan']);
+        $this->assertSame(today()->toDateString(), $exportedCsv['Tanggal']);
         $this->assertSame('Kelompok Ekspor Kegiatan', $exportedCsv['Nama Kelompok']);
         $this->assertSame('Monitoring', $exportedCsv['Jenis Kegiatan']);
         $this->assertSame('\'=HYPERLINK("https://example.test","open")', $exportedCsv['Keterangan']);

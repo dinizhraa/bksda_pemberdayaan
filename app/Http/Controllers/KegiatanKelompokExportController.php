@@ -18,7 +18,7 @@ class KegiatanKelompokExportController extends Controller
      * @var list<string>
      */
     private const HEADERS = [
-        'Tanggal Kegiatan',
+        'Tanggal',
         'Nama Kelompok',
         'Jenis Kegiatan',
         'Keterangan',
