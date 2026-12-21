@@ -24,6 +24,17 @@ class KelompokInputTest extends TestCase
         'SK Kelompok',
         'Jumlah Anggota Laki-laki',
         'Jumlah Anggota Perempuan',
+        'Tahun Pembinaan',
+        'Tahun Monitoring',
+        'Status Kelompok',
+        'Kawasan',
+        'Nama Ketua',
+        'No HP',
+        'Latitude',
+        'Longitude',
+        'Total Anggota',
+        'Jumlah Bantuan (Rp)',
+        'Catatan Kebutuhan / Hasil Monev',
         'Aksi',
     ];
 
@@ -49,6 +60,37 @@ class KelompokInputTest extends TestCase
             ->assertSee('updateTotal', false);
 
         $html = $formResponse->getContent();
+        $formDocument = new \DOMDocument;
+        $formDocument->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $formLabels = (new \DOMXPath($formDocument))->query('//form//label');
+        $this->assertNotFalse($formLabels);
+        $formLabelValues = [];
+        foreach ($formLabels as $label) {
+            $formLabelValues[] = trim($label->textContent);
+        }
+        $this->assertSame([
+            'Tahun Pembentukan Kelompok',
+            'Nama Kelompok',
+            'Desa',
+            'Kecamatan',
+            'Kabupaten',
+            'Jenis Usaha',
+            'SK (Surat Keputusan)',
+            'Jumlah Anggota Laki-laki',
+            'Jumlah Anggota Perempuan',
+            'Tahun Pembinaan',
+            'Tahun Monitoring',
+            'Status Kelompok',
+            'Kawasan Konservasi',
+            'Nama Ketua Kelompok',
+            'Nomor HP / Kontak',
+            'Latitude',
+            'Longitude',
+            'Jumlah Anggota Kelompok',
+            'Jumlah Bantuan (Rp)',
+            'Catatan Kebutuhan / Hasil Monev',
+        ], $formLabelValues);
+
         $desaInput = $this->inputElement($html, 'nama_desa');
         $trainingYearInput = $this->inputElement($html, 'tahun_pembinaan');
         $maleInput = $this->inputElement($html, 'jumlah_anggota_laki_laki');
@@ -152,10 +194,10 @@ class KelompokInputTest extends TestCase
             ->assertSee('SK-2026-001')
             ->assertDontSee('ID: KLP-00')
             ->assertSee('2019')
-            ->assertDontSee('2024')
-            ->assertDontSee('2025')
-            ->assertDontSee('Tahun Pembinaan')
-            ->assertDontSee('Tahun Monitoring');
+            ->assertSee('2024')
+            ->assertSee('2025')
+            ->assertSee('Tahun Pembinaan')
+            ->assertSee('Tahun Monitoring');
 
         $this->get(route('kelompok.show', $kelompok->id))
             ->assertOk()

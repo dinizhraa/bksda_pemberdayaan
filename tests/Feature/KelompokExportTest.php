@@ -16,23 +16,23 @@ class KelompokExportTest extends TestCase
 
     private const EXPECTED_HEADERS = [
         'No',
-        'Tahun Pembinaan',
         'Tahun Pembentukan',
-        'Tahun Monitoring',
-        'Status Kelompok',
-        'Kawasan',
+        'Nama Kelompok',
         'Desa',
         'Kecamatan',
         'Kabupaten',
-        'Nama Kelompok',
-        'Nama Ketua',
-        'No HP',
-        'Latitude',
-        'Longitude',
         'Jenis Usaha',
         'SK Kelompok',
         'Jumlah Anggota Laki-laki',
         'Jumlah Anggota Perempuan',
+        'Tahun Pembinaan',
+        'Tahun Monitoring',
+        'Status Kelompok',
+        'Kawasan',
+        'Nama Ketua',
+        'No HP',
+        'Latitude',
+        'Longitude',
         'Total Anggota',
         'Jumlah Bantuan (Rp)',
         'Catatan Kebutuhan / Hasil Monev',
@@ -184,10 +184,10 @@ class KelompokExportTest extends TestCase
         $this->assertStringContainsString('Tahun Pembentukan', $sheet);
         $this->assertStringContainsString('Tahun Pembinaan', $sheet);
         $this->assertStringContainsString('Tahun Monitoring', $sheet);
-        $this->assertStringContainsString('<c r="B2" s="2"><v>2025</v></c>', $sheet);
-        $this->assertStringContainsString('<c r="C2" s="2"><v>2017</v></c>', $sheet);
-        $this->assertStringContainsString('<c r="D2" s="2"><v>2026</v></c>', $sheet);
-        foreach (['B3', 'C3', 'D3', 'H3', 'I3', 'L3', 'M3', 'N3', 'P3', 'U3'] as $cell) {
+        $this->assertStringContainsString('<c r="K2" s="2"><v>2025</v></c>', $sheet);
+        $this->assertStringContainsString('<c r="B2" s="2"><v>2017</v></c>', $sheet);
+        $this->assertStringContainsString('<c r="L2" s="2"><v>2026</v></c>', $sheet);
+        foreach (['B3', 'K3', 'L3', 'E3', 'F3', 'P3', 'Q3', 'R3', 'H3', 'U3'] as $cell) {
             $this->assertMatchesRegularExpression('/<c r="'.$cell.'"[^>]*>.*?>-<\/t>.*?<\/c>/', $sheet);
         }
         $this->assertStringContainsString('Status Kelompok', $sheet);
@@ -200,10 +200,12 @@ class KelompokExportTest extends TestCase
         $this->assertStringContainsString('r="A2" s="2"><v>1</v>', $sheet);
         $this->assertStringContainsString('r="A3" s="2"><v>2</v>', $sheet);
         $this->assertStringContainsString('<c r="B1" s="1" t="inlineStr">', $sheet);
+        $this->assertStringContainsString('>Tahun Pembentukan</t>', $sheet);
+        $this->assertStringContainsString('<c r="K1" s="1" t="inlineStr">', $sheet);
         $this->assertStringContainsString('>Tahun Pembinaan</t>', $sheet);
-        $this->assertStringContainsString('<c r="F1" s="1" t="inlineStr">', $sheet);
+        $this->assertStringContainsString('<c r="N1" s="1" t="inlineStr">', $sheet);
         $this->assertStringContainsString('>Kawasan</t>', $sheet);
-        $this->assertStringContainsString('<c r="G1" s="1" t="inlineStr">', $sheet);
+        $this->assertStringContainsString('<c r="D1" s="1" t="inlineStr">', $sheet);
         $this->assertStringContainsString('>Desa</t>', $sheet);
         $this->assertStringNotContainsString('ID Kelompok', $sheet);
         $this->assertStringNotContainsString('ID Kawasan', $sheet);

@@ -231,6 +231,53 @@ class PublicDashboardTest extends TestCase
             ->assertDontSee('Tahun Monitoring');
     }
 
+    public function test_admin_group_table_puts_requested_columns_first_and_keeps_admin_columns(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $expectedHeaders = [
+            'No',
+            'Tahun Pembentukan',
+            'Nama Kelompok',
+            'Desa',
+            'Kecamatan',
+            'Kabupaten',
+            'Jenis Usaha',
+            'SK Kelompok',
+            'Jumlah Anggota Laki-laki',
+            'Jumlah Anggota Perempuan',
+            'Tahun Pembinaan',
+            'Tahun Monitoring',
+            'Status Kelompok',
+            'Kawasan',
+            'Nama Ketua',
+            'No HP',
+            'Latitude',
+            'Longitude',
+            'Total Anggota',
+            'Jumlah Bantuan (Rp)',
+            'Catatan Kebutuhan / Hasil Monev',
+            'Aksi',
+        ];
+
+        foreach ([route('dashboard'), route('kelompok.index')] as $url) {
+            $response = $this->actingAs($admin)->get($url);
+            $response->assertOk();
+
+            $document = new \DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $headers = (new \DOMXPath($document))
+                ->query('//table[@id="kelompokTable"]/thead/tr/th');
+
+            $this->assertNotFalse($headers);
+            $actualHeaders = [];
+            foreach ($headers as $header) {
+                $actualHeaders[] = trim($header->textContent);
+            }
+
+            $this->assertSame($expectedHeaders, $actualHeaders);
+        }
+    }
+
     public function test_public_visitor_can_open_conservation_area_information_without_login(): void
     {
         $this->get(route('kawasan.index'))

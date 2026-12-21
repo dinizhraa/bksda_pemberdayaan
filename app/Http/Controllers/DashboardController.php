@@ -118,10 +118,9 @@ class DashboardController extends Controller
 
         // Mengambil data kelompok dari database
         $kelompoks = Kelompok::with(['kawasan', 'desa'])->get();
-        $groupColumns = match (true) {
-            request()->routeIs('kelompok.index', 'visualisasi') => Kelompok::GROUP_LIST_COLUMNS,
-            default => Kelompok::TABLE_COLUMNS,
-        };
+        $publicGroupList = request()->routeIs('visualisasi')
+            || (request()->routeIs('kelompok.index') && ! (request()->user()?->isAdmin() ?? false));
+        $groupColumns = $publicGroupList ? Kelompok::GROUP_LIST_COLUMNS : Kelompok::TABLE_COLUMNS;
         $tahunBerjalan = [
             now()->startOfYear()->toDateString(),
             now()->endOfYear()->toDateString(),
