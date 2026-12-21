@@ -60,7 +60,25 @@
             </form>
         </x-glass-card>
 
-        <x-glass-card title="Riwayat Kegiatan">
+        <x-glass-card>
+            <header class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h2 class="card-title">Riwayat Kegiatan</h2>
+                <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                    <a href="{{ route('kegiatan-kelompok.export', ['format' => 'csv']) }}"
+                       class="btn-ghost min-h-11 justify-center whitespace-nowrap px-3 text-xs"
+                       aria-label="Unduh riwayat kegiatan dalam format CSV">
+                        <i class="fa-solid fa-file-csv text-emerald-700" aria-hidden="true"></i>
+                        Unduh CSV
+                    </a>
+                    <a href="{{ route('kegiatan-kelompok.export', ['format' => 'xlsx']) }}"
+                       class="btn-ghost min-h-11 justify-center whitespace-nowrap px-3 text-xs"
+                       aria-label="Unduh riwayat kegiatan dalam format Excel">
+                        <i class="fa-solid fa-file-excel text-emerald-700" aria-hidden="true"></i>
+                        Unduh Excel
+                    </a>
+                </div>
+            </header>
+
             <div class="overflow-x-auto">
                 <table class="glass-table min-w-full">
                     <thead>
