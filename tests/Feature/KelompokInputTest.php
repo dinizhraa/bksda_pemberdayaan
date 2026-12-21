@@ -15,26 +15,15 @@ class KelompokInputTest extends TestCase
 
     private const EXPECTED_GROUP_HEADERS = [
         'No',
-        'Tahun Pembinaan',
         'Tahun Pembentukan',
-        'Tahun Monitoring',
-        'Status Kelompok',
-        'Kawasan',
+        'Nama Kelompok',
         'Desa',
         'Kecamatan',
         'Kabupaten',
-        'Nama Kelompok',
-        'Nama Ketua',
-        'No HP',
-        'Latitude',
-        'Longitude',
         'Jenis Usaha',
         'SK Kelompok',
         'Jumlah Anggota Laki-laki',
         'Jumlah Anggota Perempuan',
-        'Total Anggota',
-        'Jumlah Bantuan (Rp)',
-        'Catatan Kebutuhan / Hasil Monev',
         'Aksi',
     ];
 
@@ -140,9 +129,7 @@ class KelompokInputTest extends TestCase
         $tableResponse
             ->assertSee('class="overflow-x-auto px-3 pb-3"', false)
             ->assertSee('class="glass-table min-w-max"', false)
-            ->assertSee('class="w-36 whitespace-nowrap px-4 py-3 text-center">Aksi</th>', false)
-            ->assertSee('inline-flex items-center gap-1.5 whitespace-nowrap shrink-0', false)
-            ->assertSee('fa-location-dot shrink-0 text-rose-500', false);
+            ->assertSee('class="w-36 whitespace-nowrap px-4 py-3 text-center">Aksi</th>', false);
         $tableCells = (new \DOMXPath($tableDocument))
             ->query('//table[@id="kelompokTable"]/tbody/tr[1]/td');
         $this->assertNotFalse($tableCells);
@@ -151,27 +138,30 @@ class KelompokInputTest extends TestCase
             $tableCellValues[] = trim(preg_replace('/\s+/', ' ', $cell->textContent));
         }
         $this->assertCount(count(self::EXPECTED_GROUP_HEADERS), $tableCellValues);
-        $this->assertSame(['1', '2024', '2019', '2025', 'Aktif'], array_slice($tableCellValues, 0, 5));
-        $this->assertSame('SM Bakiriang', $tableCellValues[5]);
-        $this->assertSame('Desa Uji Manual', $tableCellValues[6]);
-        $this->assertSame('Bualemo', $tableCellValues[7]);
-        $this->assertSame('Banggai', $tableCellValues[8]);
-        $this->assertSame('8', $tableCellValues[16]);
-        $this->assertSame('5', $tableCellValues[17]);
-        $this->assertSame('13', $tableCellValues[18]);
+        $this->assertSame(
+            ['1', '2019', 'K Kelompok Uji', 'Desa Uji Manual', 'Bualemo'],
+            array_slice($tableCellValues, 0, 5),
+        );
+        $this->assertSame('Banggai', $tableCellValues[5]);
+        $this->assertSame('Budidaya ikan', $tableCellValues[6]);
+        $this->assertSame('SK-2026-001', $tableCellValues[7]);
+        $this->assertSame('8', $tableCellValues[8]);
+        $this->assertSame('5', $tableCellValues[9]);
         $tableResponse
             ->assertSee('Desa Uji Manual')
             ->assertSee('SK-2026-001')
             ->assertDontSee('ID: KLP-00')
-            ->assertSee('2024')
             ->assertSee('2019')
-            ->assertSee('2025')
-            ->assertSee('Bualemo')
-            ->assertSee('Banggai')
+            ->assertDontSee('2024')
+            ->assertDontSee('2025')
+            ->assertDontSee('Tahun Pembinaan')
+            ->assertDontSee('Tahun Monitoring');
+
+        $this->get(route('kelompok.show', $kelompok->id))
+            ->assertOk()
             ->assertSee('08123456789')
             ->assertSee('-0.9012')
             ->assertSee('119.8701')
-            ->assertSee('Budidaya ikan')
             ->assertSee('Catatan kelompok');
     }
 
@@ -373,10 +363,9 @@ class KelompokInputTest extends TestCase
 
         $this->get(route('kelompok.show', $kelompok->id))
             ->assertOk()
-            ->assertSee('Tahun Pembinaan')
-            ->assertSee('2020')
             ->assertSee('Tahun Pembentukan')
             ->assertSee('2019')
+            ->assertDontSee('Tahun Pembinaan')
             ->assertSee('Status Kelompok')
             ->assertSee('Tidak Aktif')
             ->assertSee('Tahun Monitoring')

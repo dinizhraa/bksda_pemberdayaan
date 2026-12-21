@@ -32,16 +32,32 @@ class DashboardClusteringTest extends TestCase
             && $analysis['silhouette'] !== null);
     }
 
-    public function test_public_visualization_shows_the_pdf_summary_and_unallocated_difference(): void
+    public function test_public_visualization_hides_money_values_but_keeps_non_monetary_chart_data(): void
     {
         $this->seed(BksdaSeeder::class);
 
         $response = $this->get(route('visualisasi'));
 
         $response->assertOk()
-            ->assertSee('Rp 1,54 M')
-            ->assertSee('Selisih NTE langsung yang belum teralokasi ke kawasan:')
-            ->assertSee('Rp 6.600.000');
+            ->assertSee('Sebaran Data NTE per Kawasan')
+            ->assertSee('Komposisi NTE')
+            ->assertSee('%')
+            ->assertDontSee('Rp ')
+            ->assertDontSee('juta');
+
+        preg_match(
+            '/<script type="application\/json" id="dashboard-data">(.*?)<\/script>/s',
+            $response->getContent(),
+            $matches,
+        );
+        $this->assertArrayHasKey(1, $matches);
+
+        $chartData = json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+
+        $this->assertFalse($chartData['showMonetaryValues']);
+        $this->assertLessThanOrEqual(100, max($chartData['nte']['values']));
+        $this->assertArrayNotHasKey('mean_nte_million', $chartData['cluster']['clusters'][0]);
+        $this->assertLessThanOrEqual(100, max(array_column($chartData['cluster']['points'], 'x')));
     }
 
     public function test_public_visualization_displays_kecamatan_and_kabupaten_from_the_related_desa(): void

@@ -29,6 +29,7 @@ class SidebarNavigationTest extends TestCase
             [route('kawasan.index'), 'Kawasan & NTE', 'kawasan.index'],
             [route('kelompok.map'), 'Peta Kawasan', 'kelompok.map'],
             [route('kelompok.create'), 'Tambah Kelompok Binaan', 'kelompok.create'],
+            [route('kegiatan-kelompok.index'), 'Kegiatan Kelompok', 'kegiatan-kelompok.index'],
             [route('profile.edit'), 'Kelola informasi akun', 'profile.edit'],
             [route('kelompok.edit', $kelompok->id), 'Edit Kelompok Binaan', 'kelompok.index'],
         ];
@@ -49,9 +50,9 @@ class SidebarNavigationTest extends TestCase
 
             if ($url === route('dashboard')) {
                 $response->assertDontSee('id="searchTable"', false)
-                    ->assertDontSee('Tahun Anggaran 2026</span>', false)
+                    ->assertSee('Tahun Anggaran 2026')
                     ->assertDontSee('rounded-3xl border border-white/30 bg-white/95', false)
-                    ->assertSee('/images/bksda-penyuluh.svg', false)
+                    ->assertSee('/images/bksda-kolaborasi-dashboard.svg', false)
                     ->assertSee('Pendampingan kelompok binaan untuk ekonomi masyarakat yang lestari');
             }
 

@@ -68,16 +68,15 @@ if (mapElement) {
                 <div style="min-width:230px">
                     <strong style="display:block;font-size:14px;color:#0f766e;margin-bottom:8px">${escapeHtml(location.nama_kelompok)}</strong>
                     <dl style="display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:12px">
-                        <dt>Tahun Pembinaan</dt><dd style="margin:0">${escapeHtml(location.tahun_pembinaan)}</dd>
                         <dt>Tahun Pembentukan</dt><dd style="margin:0">${escapeHtml(location.tahun_pembentukan)}</dd>
+                        <dt>Tahun Peningkatan Kapasitas</dt><dd style="margin:0">${escapeHtml(location.tahun_peningkatan_kapasitas)}</dd>
+                        <dt>Tahun Pemberian Bantuan</dt><dd style="margin:0">${escapeHtml(location.tahun_pemberian_bantuan)}</dd>
                         <dt>Tahun Monitoring</dt><dd style="margin:0">${escapeHtml(location.tahun_monitoring)}</dd>
                         <dt>Kawasan</dt><dd style="margin:0">${escapeHtml(location.kawasan)}</dd>
                         <dt>Desa</dt><dd style="margin:0">${escapeHtml(location.desa)}</dd>
                         <dt>Kecamatan</dt><dd style="margin:0">${escapeHtml(location.kecamatan)}</dd>
                         <dt>Kabupaten</dt><dd style="margin:0">${escapeHtml(location.kabupaten)}</dd>
                         <dt>Jenis Usaha</dt><dd style="margin:0">${escapeHtml(location.jenis_usaha)}</dd>
-                        <dt>Jumlah Anggota Laki-laki</dt><dd style="margin:0">${escapeHtml(location.jumlah_anggota_laki_laki)}</dd>
-                        <dt>Jumlah Anggota Perempuan</dt><dd style="margin:0">${escapeHtml(location.jumlah_anggota_perempuan)}</dd>
                         <dt>Status Kelompok</dt><dd style="margin:0">${escapeHtml(location.status_kelompok)}</dd>
                     </dl>
                     <a href="${escapeHtml(location.detail_url)}" style="display:inline-block;margin-top:10px;color:#0f766e;font-weight:700">Lihat detail lengkap</a>

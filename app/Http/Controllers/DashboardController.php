@@ -10,6 +10,7 @@ use App\Models\NteSummary;
 use App\Services\KawasanClusteringService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -117,7 +118,31 @@ class DashboardController extends Controller
 
         // Mengambil data kelompok dari database
         $kelompoks = Kelompok::with(['kawasan', 'desa'])->get();
-        $groupColumns = Kelompok::TABLE_COLUMNS;
+        $groupColumns = match (true) {
+            request()->routeIs('kelompok.index', 'visualisasi') => Kelompok::GROUP_LIST_COLUMNS,
+            default => Kelompok::TABLE_COLUMNS,
+        };
+        $tahunBerjalan = [
+            now()->startOfYear()->toDateString(),
+            now()->endOfYear()->toDateString(),
+        ];
+        $kelompokTerbaru = Kelompok::query()
+            ->whereHas('kegiatanKelompoks', fn (Builder $query): Builder => $query
+                ->whereBetween('tanggal_kegiatan', $tahunBerjalan))
+            ->with([
+                'kawasan:id,nama_kawasan',
+                'kegiatanKelompoks' => function (HasMany $relation) use ($tahunBerjalan): void {
+                    $relation->whereBetween('tanggal_kegiatan', $tahunBerjalan);
+                },
+            ])
+            ->withMax([
+                'kegiatanKelompoks as latest_kegiatan_tanggal' => fn (Builder $query): Builder => $query
+                    ->whereBetween('tanggal_kegiatan', $tahunBerjalan),
+            ], 'tanggal_kegiatan')
+            ->orderByDesc('latest_kegiatan_tanggal')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
 
         return view('dashboard', compact(
             'totalNte',
@@ -134,6 +159,7 @@ class DashboardController extends Controller
             'topKawasan',
             'clusterSummary',
             'groupColumns',
+            'kelompokTerbaru',
         ));
     }
 
@@ -157,7 +183,7 @@ class DashboardController extends Controller
     public function map(): View
     {
         $kelompoks = Kelompok::query()
-            ->with(['kawasan', 'desa'])
+            ->with(['kawasan', 'desa', 'kegiatanKelompoks'])
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
             ->get();
@@ -166,17 +192,16 @@ class DashboardController extends Controller
             'nama_kelompok' => $kelompok->nama_kelompok,
             'status_kelompok' => $kelompok->status_kelompok,
             'jenis_usaha' => $kelompok->jenis_usaha,
-            'tahun_pembinaan' => $kelompok->tahun_pembinaan,
             'tahun_pembentukan' => $kelompok->tahun_pembentukan,
-            'tahun_monitoring' => $kelompok->tahun_monitoring,
+            'tahun_peningkatan_kapasitas' => $kelompok->latestActivityYear('Peningkatan Kapasitas'),
+            'tahun_pemberian_bantuan' => $kelompok->latestActivityYear('Pemberian Bantuan'),
+            'tahun_monitoring' => $kelompok->latestActivityYear('Monitoring') ?? $kelompok->tahun_monitoring,
             'kawasan' => $kelompok->kawasan?->nama_kawasan,
             'desa' => $kelompok->desa?->nama_desa,
             'kecamatan' => $kelompok->kecamatan ?? $kelompok->desa?->kecamatan,
             'kabupaten' => $kelompok->kabupaten ?? $kelompok->desa?->kabupaten,
             'latitude' => (float) $kelompok->latitude,
             'longitude' => (float) $kelompok->longitude,
-            'jumlah_anggota_laki_laki' => $kelompok->jumlah_anggota_laki_laki,
-            'jumlah_anggota_perempuan' => $kelompok->jumlah_anggota_perempuan,
             'detail_url' => route('kelompok.show', $kelompok),
         ]);
 
@@ -185,7 +210,7 @@ class DashboardController extends Controller
 
     public function showKelompok(Kelompok $kelompok): View
     {
-        $kelompok->load(['kawasan', 'desa']);
+        $kelompok->load(['kawasan', 'desa', 'kegiatanKelompoks', 'nteKelompokBulanans']);
 
         return view('detail_kelompok', compact('kelompok'));
     }

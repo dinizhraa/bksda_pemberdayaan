@@ -20,6 +20,7 @@ Chart.register(
 );
 
 const data = JSON.parse(document.getElementById('dashboard-data').textContent);
+const showMonetaryValues = data.showMonetaryValues;
 
 const TEAL = '#1d9e92';
 const SKY = '#7fb4f0';
@@ -34,7 +35,9 @@ if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 const juta = (value) => `Rp ${Number(value).toLocaleString('id-ID', { maximumFractionDigits: 1 })} Jt`;
 
-const axisValue = (value) => (value >= 1000 ? `${(value / 1000).toLocaleString('id-ID')} M` : `${value} Jt`);
+const axisValue = (value) => (showMonetaryValues
+    ? (value >= 1000 ? `${(value / 1000).toLocaleString('id-ID')} M` : `${value} Jt`)
+    : `${value}%`);
 
 const tooltip = {
     backgroundColor: '#ffffff',
@@ -119,8 +122,12 @@ function nteAreaChart() {
                 tooltip: {
                     ...tooltip,
                     callbacks: {
-                        label: (c) => ` Akumulasi: ${juta(c.parsed.y)}`,
-                        afterLabel: (c) => ` NTE kawasan: ${juta(data.nte.each[c.dataIndex])}`,
+                        label: (c) => showMonetaryValues
+                            ? ` Akumulasi: ${juta(c.parsed.y)}`
+                            : ` Akumulasi: ${c.parsed.y}%`,
+                        afterLabel: (c) => showMonetaryValues
+                            ? ` NTE kawasan: ${juta(data.nte.each[c.dataIndex])}`
+                            : ` Kontribusi kawasan: ${data.nte.each[c.dataIndex]}%`,
                     },
                 },
             },
@@ -144,7 +151,14 @@ function usahaDonut() {
             cutout: '74%',
             plugins: {
                 legend: { display: false },
-                tooltip: { ...tooltip, callbacks: { label: (c) => ` Rp ${Number(c.parsed).toLocaleString('id-ID')}` } },
+                tooltip: {
+                    ...tooltip,
+                    callbacks: {
+                        label: (c) => showMonetaryValues
+                            ? ` Rp ${Number(c.parsed).toLocaleString('id-ID')}`
+                            : ` ${c.parsed} kelompok`,
+                    },
+                },
             },
         },
     });
@@ -174,7 +188,15 @@ function nteSplitBars() {
             },
             plugins: {
                 legend: { display: false },
-                tooltip: { ...tooltip, displayColors: true, callbacks: { label: (c) => ` ${c.dataset.label}: ${juta(c.parsed.y)}` } },
+                tooltip: {
+                    ...tooltip,
+                    displayColors: true,
+                    callbacks: {
+                        label: (c) => showMonetaryValues
+                            ? ` ${c.dataset.label}: ${juta(c.parsed.y)}`
+                            : ` ${c.dataset.label}: ${c.parsed.y}%`,
+                    },
+                },
             },
         },
     });
@@ -208,7 +230,13 @@ function clusterScatter() {
                     type: 'linear',
                     grid: { color: GRID },
                     border: { display: false },
-                    title: { display: true, text: 'Total NTE (Juta Rp)', color: '#334a5e', font: { weight: '600' } },
+                    title: {
+                        display: true,
+                        text: showMonetaryValues ? 'Total NTE (Juta Rp)' : 'Kontribusi terhadap Total NTE (%)',
+                        color: '#334a5e',
+                        font: { weight: '600' },
+                    },
+                    ticks: { callback: axisValue },
                 },
                 y: {
                     beginAtZero: true,
@@ -225,7 +253,9 @@ function clusterScatter() {
                         title: (items) => items[0].raw.label,
                         label: (c) => [
                             ` Cluster: ${c.dataset.label}`,
-                            ` Total NTE: ${juta(c.raw.x)}`,
+                            showMonetaryValues
+                                ? ` Total NTE: ${juta(c.raw.x)}`
+                                : ` Kontribusi NTE: ${c.raw.x}%`,
                             ` Desa sekitar: ${c.raw.y} desa`,
                         ],
                     },

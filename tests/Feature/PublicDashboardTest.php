@@ -7,6 +7,7 @@ use App\Models\Kawasan;
 use App\Models\Kelompok;
 use App\Models\Nte;
 use App\Models\NteSummary;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,6 +36,10 @@ class PublicDashboardTest extends TestCase
             ->assertSee('Pendampingan kelompok binaan untuk ekonomi masyarakat yang lestari')
             ->assertSee('Data Mining: K-Means Clustering Kawasan')
             ->assertSee('0 Kelompok')
+            ->assertDontSee('Rp ')
+            ->assertDontSee('juta')
+            ->assertDontSee('Jumlah Bantuan (Rp)')
+            ->assertViewHas('groupColumns', Kelompok::GROUP_LIST_COLUMNS)
             ->assertDontSee('Desa Terdaftar')
             ->assertDontSee('Bahari Abadi');
     }
@@ -163,7 +168,8 @@ class PublicDashboardTest extends TestCase
 
         $this->get(route('visualisasi'))
             ->assertOk()
-            ->assertSee('Rp 105.000')
+            ->assertDontSee('Rp ')
+            ->assertViewHas('totalNte', 105000.0)
             ->assertSee('2 Kelompok')
             ->assertDontSee('Desa Terdaftar');
 
@@ -172,7 +178,8 @@ class PublicDashboardTest extends TestCase
 
         $this->get(route('visualisasi'))
             ->assertOk()
-            ->assertSee('Rp 155.000')
+            ->assertDontSee('Rp ')
+            ->assertViewHas('totalNte', 155000.0)
             ->assertSee('1 Kelompok')
             ->assertDontSee('Desa Terdaftar');
 
@@ -180,9 +187,15 @@ class PublicDashboardTest extends TestCase
 
         $this->get(route('visualisasi'))
             ->assertOk()
-            ->assertSee('Rp 5.000')
+            ->assertDontSee('Rp ')
+            ->assertViewHas('totalNte', 5000.0)
             ->assertSee('1 Kelompok')
             ->assertDontSee('Desa Terdaftar');
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Rp 5.000');
     }
 
     public function test_public_visitor_can_open_group_information_without_login(): void
@@ -192,10 +205,30 @@ class PublicDashboardTest extends TestCase
             ->assertSee('Daftar Kelompok Binaan')
             ->assertSee('id="groupSearch"', false)
             ->assertSee('Cari nama, desa, atau usaha')
-            ->assertSee('id="exportKelompokCsv"', false)
-            ->assertSee('id="exportKelompokExcel"', false)
-            ->assertSee('id="exportKelompokPdf"', false)
+            ->assertDontSee('id="exportKelompokCsv"', false)
+            ->assertDontSee('id="exportKelompokExcel"', false)
+            ->assertDontSee('id="exportKelompokPdf"', false)
             ->assertDontSee('Aksi');
+    }
+
+    public function test_group_list_displays_requested_column_order_without_duplicated_year_columns(): void
+    {
+        $this->get(route('kelompok.index'))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'No',
+                'Tahun Pembentukan',
+                'Nama Kelompok',
+                'Desa',
+                'Kecamatan',
+                'Kabupaten',
+                'Jenis Usaha',
+                'SK Kelompok',
+                'Jumlah Anggota Laki-laki',
+                'Jumlah Anggota Perempuan',
+            ])
+            ->assertDontSee('Tahun Pembinaan')
+            ->assertDontSee('Tahun Monitoring');
     }
 
     public function test_public_visitor_can_open_conservation_area_information_without_login(): void

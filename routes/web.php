@@ -5,8 +5,10 @@ use App\Http\Controllers\AiAssistant\ChatController;
 use App\Http\Controllers\AiAssistant\MonitoringController;
 use App\Http\Controllers\AiAssistant\ReportController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\KegiatanKelompokController;
 use App\Http\Controllers\KelompokExportController;
 use App\Http\Controllers\LandingPageController;
+use App\Http\Controllers\NteKelompokBulananController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +54,11 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     });
 
     Route::get('/kelompok/tambah', [DashboardController::class, 'createKelompok'])->name('kelompok.create');
+    Route::get('/kegiatan-kelompok', [KegiatanKelompokController::class, 'index'])->name('kegiatan-kelompok.index');
+    Route::post('/kegiatan-kelompok', [KegiatanKelompokController::class, 'store'])->name('kegiatan-kelompok.store');
+    Route::post('/kelompok/{kelompok}/nte-bulanan', [NteKelompokBulananController::class, 'store'])
+        ->whereNumber('kelompok')
+        ->name('kelompok.nte-bulanan.store');
     Route::get('/kelompok/ekspor/{format}', [KelompokExportController::class, 'export'])
         ->whereIn('format', ['csv', 'xlsx'])
         ->name('kelompok.export');

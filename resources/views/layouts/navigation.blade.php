@@ -27,6 +27,7 @@
         <x-sidebar-link :href="route('kelompok.map')" icon="map-location-dot" :active="request()->routeIs('kelompok.map')">Peta Kawasan</x-sidebar-link>
         @if ($isAdmin)
             <x-sidebar-link :href="route('kelompok.create')" icon="plus" :active="request()->routeIs('kelompok.create')">Tambah Kelompok</x-sidebar-link>
+            <x-sidebar-link :href="route('kegiatan-kelompok.index')" icon="calendar-check" :active="request()->routeIs('kegiatan-kelompok.*')">Kegiatan Kelompok</x-sidebar-link>
             <div class="mt-4 border-t border-ink-200/70 pt-4">
                 <p class="px-3.5 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-400">AI ASSISTANT BKSDA</p>
                 <div class="flex flex-col gap-1">

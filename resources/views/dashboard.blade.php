@@ -1,5 +1,6 @@
 @php
     // ---- Ringkasan angka (semua dihitung dari data yang sudah dikirim controller) ----
+    $showMonetaryValues = ! request()->routeIs('visualisasi');
     $targetNte = 1_575_000_000; // Target NTE: Rp 1,575 M
     $totalNte = (float) ($totalNte ?? 0);
     $capaian = $totalNte > 0 ? round($totalNte / $targetNte * 100, 1) : 0;
@@ -16,7 +17,9 @@
     // ---- Bantuan per jenis usaha (4 teratas + lainnya) ----
     $perUsaha = $kelompoks
         ->groupBy(fn ($k) => $k->jenis_usaha ?: 'Lainnya')
-        ->map(fn ($grup) => (float) $grup->sum('jumlah_bantuan'))
+        ->map(fn ($grup) => $showMonetaryValues
+            ? (float) $grup->sum('jumlah_bantuan')
+            : $grup->count())
         ->sortDesc();
     $usahaTampil = $perUsaha->take(4);
     if (($sisa = $perUsaha->slice(4)->sum()) > 0) {
@@ -26,9 +29,9 @@
     $persen = fn ($nilai, $total) => number_format($total > 0 ? $nilai / $total * 100 : 0, 1, ',', '.');
     $palet = ['#0f8f84', '#35bfae', '#7fb4f0', '#a9cdf5', '#d3e6fb'];
 
-    $kelompokTerbaru = $kelompoks->sortByDesc('id')->take(5);
     $nadaAvatar = ['teal', 'blue', 'purple', 'green', 'amber'];
     $nadaFungsi = ['CA' => 'teal', 'SM' => 'blue', 'TWA' => 'green', 'TB' => 'purple'];
+    $persentaseNteByKawasan = $analisisNte->keyBy('nama_kawasan');
 
     // ---- Data grafik (dibaca oleh resources/js/dashboard.js) ----
     $kumulatif = 0;
@@ -37,9 +40,13 @@
     $charts = [
         'nte' => [
             'labels' => $urutNte->pluck('nama_kawasan'),
-            'each' => $urutNte->map(fn ($k) => round($k->nte->total_nte / 1e6, 1)),
-            'values' => $urutNte->map(function ($k) use (&$kumulatif) {
-                $kumulatif += $k->nte->total_nte / 1e6;
+            'each' => $urutNte->map(fn ($k) => $showMonetaryValues
+                ? round($k->nte->total_nte / 1e6, 1)
+                : ($totalNte > 0 ? round($k->nte->total_nte / $totalNte * 100, 1) : 0)),
+            'values' => $urutNte->map(function ($k) use (&$kumulatif, $showMonetaryValues, $totalNte) {
+                $kumulatif += $showMonetaryValues
+                    ? $k->nte->total_nte / 1e6
+                    : ($totalNte > 0 ? $k->nte->total_nte / $totalNte * 100 : 0);
 
                 return round($kumulatif, 1);
             }),
@@ -51,12 +58,31 @@
         ],
         'split' => [
             'labels' => $topDelapan->pluck('nama_kawasan'),
-            'langsung' => $topDelapan->map(fn ($k) => round($k->nte->nte_langsung / 1e6, 1)),
-            'tidakLangsung' => $topDelapan->map(fn ($k) => round($k->nte->nte_tidak_langsung / 1e6, 1)),
+            'langsung' => $topDelapan->map(fn ($k) => $showMonetaryValues
+                ? round($k->nte->nte_langsung / 1e6, 1)
+                : ($k->nte->total_nte > 0 ? round($k->nte->nte_langsung / $k->nte->total_nte * 100, 1) : 0)),
+            'tidakLangsung' => $topDelapan->map(fn ($k) => $showMonetaryValues
+                ? round($k->nte->nte_tidak_langsung / 1e6, 1)
+                : ($k->nte->total_nte > 0 ? round($k->nte->nte_tidak_langsung / $k->nte->total_nte * 100, 1) : 0)),
         ],
         'cluster' => $clusterData,
+        'showMonetaryValues' => $showMonetaryValues,
     ];
     $charts['cluster'] = $clusterAnalysis;
+    if (! $showMonetaryValues && $clusterAnalysis['status'] === 'ok') {
+        $charts['cluster']['points'] = collect($clusterAnalysis['points'])
+            ->map(fn (array $point) => array_merge($point, [
+                'x' => $totalNte > 0 ? round($point['x'] / ($totalNte / 1_000_000) * 100, 1) : 0,
+            ]))
+            ->values();
+        $charts['cluster']['clusters'] = collect($clusterAnalysis['clusters'])
+            ->map(function (array $cluster): array {
+                unset($cluster['mean_nte_million']);
+
+                return $cluster;
+            })
+            ->values();
+    }
 
     $sidebarPage = match (true) {
         request()->routeIs('kelompok.index') => 'groups',
@@ -169,9 +195,15 @@
 
         <!-- Kartu statistik -->
         <div class="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <x-stat-card icon="wallet" tone="teal" label="Total Nilai Ekonomi (NTE)" :chip="number_format($capaian, 1, ',', '.').'%'" note="dari target Rp 1,575 M">
-                <x-rupiah :value="$totalNte" />
-            </x-stat-card>
+            @if ($showMonetaryValues)
+                <x-stat-card icon="wallet" tone="teal" label="Total Nilai Ekonomi (NTE)" :chip="number_format($capaian, 1, ',', '.').'%'" note="dari target Rp 1,575 M">
+                    <x-rupiah :value="$totalNte" />
+                </x-stat-card>
+            @else
+                <x-stat-card icon="chart-line" tone="teal" label="Kawasan dengan data NTE" note="Tersedia untuk analisis">
+                    {{ $jumlahKawasan ?? 0 }} Wilayah
+                </x-stat-card>
+            @endif
 
             <x-stat-card icon="mountain-sun" tone="green" label="Kawasan Konservasi" note="CA, SM, TB & TWA">
                 {{ $jumlahKawasan ?? 0 }} Wilayah
@@ -181,9 +213,15 @@
                 {{ $jumlahKelompok ?? 0 }} Kelompok
             </x-stat-card>
 
-            <x-stat-card icon="hand-holding-dollar" tone="blue" label="Total Penyaluran Bantuan" note="Fasilitas & pemberdayaan">
-                <x-rupiah :value="$totalBantuan ?? 0" />
-            </x-stat-card>
+            @if ($showMonetaryValues)
+                <x-stat-card icon="hand-holding-dollar" tone="blue" label="Total Penyaluran Bantuan" note="Fasilitas & pemberdayaan">
+                    <x-rupiah :value="$totalBantuan ?? 0" />
+                </x-stat-card>
+            @else
+                <x-stat-card icon="hand-holding-heart" tone="blue" label="Kelompok dengan Bantuan" note="Kelompok penerima tercatat">
+                    {{ $kelompoks->filter(fn ($kelompok) => (float) $kelompok->jumlah_bantuan > 0)->count() }} Kelompok
+                </x-stat-card>
+            @endif
         </div>
 
         <x-glass-card title="Tahapan Data Mining" class="scroll-mt-6">
@@ -229,17 +267,25 @@
 
         <!-- Baris 1: sebaran NTE, bantuan per usaha, kelompok terbaru -->
         <div class="grid gap-4 lg:grid-cols-2 xl:grid-cols-[1.7fr_1fr_1.1fr]">
-            <x-glass-card title="Akumulasi NTE per Kawasan" class="lg:col-span-2 xl:col-span-1">
+            <x-glass-card :title="$showMonetaryValues ? 'Akumulasi NTE per Kawasan' : 'Sebaran Data NTE per Kawasan'" class="lg:col-span-2 xl:col-span-1">
                 <x-slot name="action">
                     @if ($tahunNte)<span class="card-pill">Tahun {{ $tahunNte }}</span>@endif
                 </x-slot>
 
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <p class="big-number"><x-rupiah :value="$totalNte" /></p>
-                    <span class="chip chip-up"><i class="fa-solid fa-arrow-up text-[9px]" aria-hidden="true"></i>{{ number_format($capaian, 1, ',', '.') }}%</span>
-                    <span class="text-xs text-ink-500">dari target Rp 1,575 M</span>
+                    @if ($showMonetaryValues)
+                        <p class="big-number"><x-rupiah :value="$totalNte" /></p>
+                    @else
+                        <p class="big-number">{{ $nteKawasan->count() }} kawasan</p>
+                    @endif
+                    @if ($showMonetaryValues)
+                        <span class="chip chip-up"><i class="fa-solid fa-arrow-up text-[9px]" aria-hidden="true"></i>{{ number_format($capaian, 1, ',', '.') }}%</span>
+                    @endif
+                    <span class="text-xs text-ink-500">
+                        {{ $showMonetaryValues ? 'dari target Rp 1,575 M' : 'data NTE tersedia untuk analisis' }}
+                    </span>
                 </div>
-                @if (($nteSummary?->nte_langsung_belum_teralokasi ?? 0) > 0)
+                @if ($showMonetaryValues && ($nteSummary?->nte_langsung_belum_teralokasi ?? 0) > 0)
                     <p class="mt-2 text-xs text-ink-500">
                         Selisih NTE langsung yang belum teralokasi ke kawasan:
                         <strong><x-rupiah :value="$nteSummary->nte_langsung_belum_teralokasi" full /></strong>
@@ -251,18 +297,24 @@
                 </div>
             </x-glass-card>
 
-            <x-glass-card title="Bantuan per Jenis Usaha">
+            <x-glass-card :title="$showMonetaryValues ? 'Bantuan per Jenis Usaha' : 'Kelompok per Jenis Usaha'">
                 @if ($usahaTampil->isEmpty())
                     <div class="empty-state">
                         <i class="fa-solid fa-chart-pie text-2xl text-ink-400" aria-hidden="true"></i>
-                        Belum ada data bantuan.
+                        {{ $showMonetaryValues ? 'Belum ada data bantuan.' : 'Belum ada kelompok yang terdaftar.' }}
                     </div>
                 @else
                     <div class="relative mx-auto size-44">
                         <canvas id="chart-usaha" role="img" aria-label="Grafik donat bantuan per jenis usaha"></canvas>
                         <div class="pointer-events-none absolute inset-0 grid place-content-center text-center">
-                            <p class="text-xs text-ink-500">Total bantuan</p>
-                            <p class="text-base font-bold"><x-rupiah :value="$totalUsaha" /></p>
+                            <p class="text-xs text-ink-500">{{ $showMonetaryValues ? 'Total bantuan' : 'Total kelompok' }}</p>
+                            <p class="text-base font-bold">
+                                @if ($showMonetaryValues)
+                                    <x-rupiah :value="$totalUsaha" />
+                                @else
+                                    {{ $kelompoks->count() }} kelompok
+                                @endif
+                            </p>
                         </div>
                     </div>
 
@@ -271,7 +323,13 @@
                             <li class="flex items-center gap-2 text-xs">
                                 <span class="legend-dot" style="background-color: {{ $palet[$loop->index] }}"></span>
                                 <span class="min-w-0 flex-1 truncate text-ink-700" title="{{ $nama }}">{{ $nama }}</span>
-                                <span class="font-semibold"><x-rupiah :value="$nilai" /></span>
+                                <span class="font-semibold">
+                                    @if ($showMonetaryValues)
+                                        <x-rupiah :value="$nilai" />
+                                    @else
+                                        {{ $nilai }} kelompok
+                                    @endif
+                                </span>
                             </li>
                         @endforeach
                     </ul>
@@ -282,13 +340,18 @@
                 <x-slot name="action"><a href="{{ route('kelompok.index') }}" class="card-link">Lihat semua</a></x-slot>
 
                 @forelse ($kelompokTerbaru as $kelompok)
+                    @php($kegiatanTerbaru = $kelompok->kegiatanKelompoks->first())
                     <div class="list-row">
                         <x-icon-badge :tone="$nadaAvatar[$loop->index % count($nadaAvatar)]">{{ mb_strtoupper(mb_substr($kelompok->nama_kelompok, 0, 1)) }}</x-icon-badge>
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-semibold">{{ $kelompok->nama_kelompok }}</p>
-                            <p class="truncate text-xs text-ink-500">{{ $kelompok->kawasan->nama_kawasan ?? '-' }}</p>
+                            <p class="truncate text-xs text-ink-500">
+                                {{ $kegiatanTerbaru?->jenis_kegiatan ?? '-' }}
+                                @if ($kegiatanTerbaru)
+                                    · {{ $kegiatanTerbaru->tanggal_kegiatan->format('d/m/Y') }}
+                                @endif
+                            </p>
                         </div>
-                        <p class="shrink-0 text-sm font-semibold"><x-rupiah :value="$kelompok->jumlah_bantuan" /></p>
                     </div>
                 @empty
                     <div class="empty-state">
@@ -303,7 +366,7 @@
         @if ($sidebarPage !== 'groups')
         <!-- Baris 2: kawasan unggulan, kawasan teratas, NTE langsung vs tidak langsung -->
         <div id="kawasan" class="grid scroll-mt-6 gap-4 lg:grid-cols-2 xl:grid-cols-[1.15fr_1fr_1.4fr]">
-            <x-glass-card title="Kawasan Unggulan">
+            <x-glass-card :title="$showMonetaryValues ? 'Kawasan Unggulan' : 'Kawasan dengan Kontribusi Tertinggi'">
                 @if ($kawasanTeratas->isEmpty())
                     <div class="empty-state">Belum ada data NTE kawasan.</div>
                 @else
@@ -316,7 +379,11 @@
                                             <span class="card-chip"></span>
                                             <span class="text-xl font-extrabold italic tracking-wide">{{ $k->fungsi_kawasan }}</span>
                                         </div>
-                                        <p class="whitespace-nowrap text-base font-semibold tracking-wide"><x-rupiah :value="$k->nte->total_nte" full /></p>
+                                        @if ($showMonetaryValues)
+                                            <p class="whitespace-nowrap text-base font-semibold tracking-wide"><x-rupiah :value="$k->nte->total_nte" full /></p>
+                                        @else
+                                            <p class="whitespace-nowrap text-base font-semibold tracking-wide">{{ number_format($persentaseNteByKawasan->get($k->nama_kawasan)['persentase'] ?? 0, 1, ',', '.') }}%</p>
+                                        @endif
                                         <div class="flex items-end justify-between gap-3">
                                             <p class="min-w-0 truncate text-sm font-semibold">{{ $k->nama_kawasan }}</p>
                                             <div class="shrink-0 text-right">
@@ -346,8 +413,8 @@
                 @endif
             </x-glass-card>
 
-            <x-glass-card title="Kawasan Teratas">
-                <x-slot name="action"><span class="card-pill">Total NTE</span></x-slot>
+            <x-glass-card :title="$showMonetaryValues ? 'Kawasan Teratas' : 'Kontribusi NTE Kawasan'">
+                <x-slot name="action"><span class="card-pill">{{ $showMonetaryValues ? 'Total NTE' : 'Bagian dari Total (%)' }}</span></x-slot>
 
                 @forelse ($kawasanTeratas as $k)
                     <div class="list-row">
@@ -356,7 +423,11 @@
                             <p class="truncate text-sm font-semibold">{{ $k->nama_kawasan }}</p>
                             <p class="text-xs text-ink-500">{{ $k->jumlah_desa_sekitar }} desa sekitar</p>
                         </div>
-                        <p class="shrink-0 text-sm font-semibold"><x-rupiah :value="$k->nte->total_nte" /></p>
+                        @if ($showMonetaryValues)
+                            <p class="shrink-0 text-sm font-semibold"><x-rupiah :value="$k->nte->total_nte" /></p>
+                        @else
+                            <p class="shrink-0 text-sm font-semibold">{{ number_format($persentaseNteByKawasan->get($k->nama_kawasan)['persentase'] ?? 0, 1, ',', '.') }}%</p>
+                        @endif
                     </div>
                 @empty
                     <div class="empty-state">Belum ada data NTE kawasan.</div>
@@ -368,7 +439,11 @@
 
                 <div class="flex items-end justify-between gap-3">
                     <div>
-                        <p class="big-number"><x-rupiah :value="$totalLangsung" /></p>
+                        @if ($showMonetaryValues)
+                            <p class="big-number"><x-rupiah :value="$totalLangsung" /></p>
+                        @else
+                            <p class="big-number">{{ number_format($porsiLangsung, 1, ',', '.') }}%</p>
+                        @endif
                         <p class="mt-2 flex items-center gap-1.5 text-xs text-ink-500">
                             <span class="chip chip-up"><i class="fa-solid fa-arrow-up text-[9px]" aria-hidden="true"></i>{{ number_format($porsiLangsung, 1, ',', '.') }}%</span>
                             NTE langsung dari total
@@ -451,14 +526,21 @@
                                     'text-center' => in_array($attribute, ['tahun_pembinaan', 'tahun_pembentukan', 'tahun_monitoring', 'status_kelompok'], true),
                                 ])>{{ $label }}</th>
                             @endforeach
-                            <th class="w-36 whitespace-nowrap px-4 py-3 text-center">Aksi</th>
+                            @if (Auth::check() && Auth::user()->isAdmin())
+                                <th class="w-36 whitespace-nowrap px-4 py-3 text-center">Aksi</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($kelompoks as $index => $kelompok)
                             <tr data-search="{{ mb_strtolower(implode(' ', array_filter([$kelompok->nama_kelompok, $kelompok->desa?->nama_desa, $kelompok->jenis_usaha]))) }}">
                                 @foreach ($groupColumns as $label => $attribute)
-                                    @php($value = $attribute === 'no' ? $index + 1 : data_get($kelompok, $attribute))
+                                    @php($value = match ($attribute) {
+                                        'no' => $index + 1,
+                                        'kecamatan' => $kelompok->kecamatan ?? $kelompok->desa?->kecamatan,
+                                        'kabupaten' => $kelompok->kabupaten ?? $kelompok->desa?->kabupaten,
+                                        default => data_get($kelompok, $attribute),
+                                    })
                                     <td @class([
                                         'px-4 py-3 align-middle whitespace-nowrap' => $attribute !== 'catatan_kebutuhan_hasil_monev',
                                         'text-ink-500' => $attribute === 'no',
@@ -485,8 +567,8 @@
                                         @endif
                                     </td>
                                 @endforeach
-                                <td class="whitespace-nowrap px-4 py-3 text-right">
-                                    @if (Auth::check() && Auth::user()->isAdmin())
+                                @if (Auth::check() && Auth::user()->isAdmin())
+                                    <td class="whitespace-nowrap px-4 py-3 text-right">
                                         <div class="flex items-center justify-end gap-1">
                                             <a href="{{ route('kelompok.show', $kelompok->id) }}" class="btn-icon shrink-0" title="Lihat detail" aria-label="Lihat detail {{ $kelompok->nama_kelompok }}">
                                                 <i class="fa-solid fa-eye" aria-hidden="true"></i>
@@ -503,14 +585,12 @@
                                                 </button>
                                             </form>
                                         </div>
-                                    @else
-                                        <span class="text-xs text-ink-400">Lihat saja</span>
-                                    @endif
-                                </td>
+                                    </td>
+                                @endif
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ count($groupColumns) + 1 }}">
+                                <td colspan="{{ count($groupColumns) + (Auth::check() && Auth::user()->isAdmin() ? 1 : 0) }}">
                                     <div class="empty-state">
                                         <i class="fa-solid fa-folder-open text-2xl text-ink-400" aria-hidden="true"></i>
                                         Belum ada data kelompok binaan yang terdaftar.
@@ -564,7 +644,11 @@
                 @foreach ($clusterAnalysis['clusters'] as $cluster)
                     <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
                         <p class="text-xs text-ink-500">{{ $cluster['name'] }} ({{ $cluster['count'] }} kawasan)</p>
-                        <p class="mt-1 text-sm font-bold">NTE rata-rata Rp {{ number_format($cluster['mean_nte_million'], 1, ',', '.') }} juta</p>
+                        @if ($showMonetaryValues)
+                            <p class="mt-1 text-sm font-bold">NTE rata-rata Rp {{ number_format($cluster['mean_nte_million'], 1, ',', '.') }} juta</p>
+                        @else
+                            <p class="mt-1 text-sm font-bold">Desa sekitar rata-rata {{ number_format($cluster['mean_villages'], 1, ',', '.') }}</p>
+                        @endif
                         <p class="text-xs text-ink-500">Fasilitasi desa rata-rata {{ number_format($cluster['mean_coverage_percent'], 1, ',', '.') }}%</p>
                     </div>
                 @endforeach

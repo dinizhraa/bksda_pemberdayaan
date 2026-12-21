@@ -3,10 +3,27 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Kelompok extends Model
 {
+    /**
+     * @var array<string, string>
+     */
+    public const GROUP_LIST_COLUMNS = [
+        'No' => 'no',
+        'Tahun Pembentukan' => 'tahun_pembentukan',
+        'Nama Kelompok' => 'nama_kelompok',
+        'Desa' => 'desa.nama_desa',
+        'Kecamatan' => 'kecamatan',
+        'Kabupaten' => 'kabupaten',
+        'Jenis Usaha' => 'jenis_usaha',
+        'SK Kelompok' => 'sk_kelompok',
+        'Jumlah Anggota Laki-laki' => 'jumlah_anggota_laki_laki',
+        'Jumlah Anggota Perempuan' => 'jumlah_anggota_perempuan',
+    ];
+
     /**
      * @var array<string, string>
      */
@@ -58,5 +75,26 @@ class Kelompok extends Model
     public function aiEvaluation(): HasOne
     {
         return $this->hasOne(AiGroupEvaluation::class);
+    }
+
+    public function kegiatanKelompoks(): HasMany
+    {
+        return $this->hasMany(KegiatanKelompok::class)
+            ->orderByDesc('tanggal_kegiatan')
+            ->orderByDesc('id');
+    }
+
+    public function nteKelompokBulanans(): HasMany
+    {
+        return $this->hasMany(NteKelompokBulanan::class)
+            ->orderByDesc('tahun')
+            ->orderByDesc('bulan');
+    }
+
+    public function latestActivityYear(string $jenisKegiatan): ?int
+    {
+        $activity = $this->kegiatanKelompoks->firstWhere('jenis_kegiatan', $jenisKegiatan);
+
+        return $activity?->tanggal_kegiatan?->year;
     }
 }

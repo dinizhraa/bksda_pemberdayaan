@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Kawasan;
+use App\Models\KegiatanKelompok;
 use App\Models\Kelompok;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,7 +29,7 @@ class MapControllerTest extends TestCase
         $this->assertStringNotContainsString('Polygon Kawasan', $mapView);
     }
 
-    public function test_map_uses_red_markers_and_only_requested_popup_details(): void
+    public function test_map_uses_red_markers_and_requested_group_information(): void
     {
         $mapScript = file_get_contents(resource_path('js/map.js'));
 
@@ -36,33 +37,36 @@ class MapControllerTest extends TestCase
         $this->assertStringContainsString('window.L.divIcon', $mapScript);
         $this->assertStringContainsString('fill="#dc2626"', $mapScript);
         $this->assertStringContainsString("String(value ?? '-')", $mapScript);
-        $this->assertStringContainsString('escapeHtml(location.tahun_pembinaan)', $mapScript);
         $this->assertStringContainsString('escapeHtml(location.tahun_pembentukan)', $mapScript);
+        $this->assertStringContainsString('escapeHtml(location.tahun_peningkatan_kapasitas)', $mapScript);
+        $this->assertStringContainsString('escapeHtml(location.tahun_pemberian_bantuan)', $mapScript);
         $this->assertStringContainsString('escapeHtml(location.tahun_monitoring)', $mapScript);
 
         foreach ([
-            '<dt>Tahun Pembinaan</dt>',
             '<dt>Tahun Pembentukan</dt>',
+            '<dt>Tahun Peningkatan Kapasitas</dt>',
+            '<dt>Tahun Pemberian Bantuan</dt>',
             '<dt>Tahun Monitoring</dt>',
             '<dt>Kawasan</dt>',
             '<dt>Desa</dt>',
             '<dt>Kecamatan</dt>',
             '<dt>Kabupaten</dt>',
             '<dt>Jenis Usaha</dt>',
-            '<dt>Jumlah Anggota Laki-laki</dt>',
-            '<dt>Jumlah Anggota Perempuan</dt>',
             '<dt>Status Kelompok</dt>',
         ] as $field) {
             $this->assertStringContainsString($field, $mapScript);
         }
 
         foreach ([
+            '<dt>Tahun Pembinaan</dt>',
             '<dt>Ketua</dt>',
             '<dt>Kontak</dt>',
             '<dt>SK Kelompok</dt>',
             '<dt>Anggota</dt>',
             '<dt>Bantuan</dt>',
             '<dt>Koordinat</dt>',
+            '<dt>Jumlah Anggota Laki-laki</dt>',
+            '<dt>Jumlah Anggota Perempuan</dt>',
         ] as $field) {
             $this->assertStringNotContainsString($field, $mapScript);
         }
@@ -111,9 +115,10 @@ class MapControllerTest extends TestCase
             ->assertSee('data-locations=', false);
         $locations = $mapResponse->viewData('locations');
         $this->assertSame('Aktif', $locations->first()['status_kelompok']);
-        $this->assertSame(2019, $locations->first()['tahun_pembinaan']);
         $this->assertSame(2020, $locations->first()['tahun_pembentukan']);
         $this->assertSame(2025, $locations->first()['tahun_monitoring']);
+        $this->assertArrayHasKey('tahun_peningkatan_kapasitas', $locations->first());
+        $this->assertArrayHasKey('tahun_pemberian_bantuan', $locations->first());
         $this->assertArrayNotHasKey('nama_ketua', $locations->first());
         $this->assertArrayNotHasKey('no_hp', $locations->first());
         $this->assertArrayNotHasKey('sk_kelompok', $locations->first());
@@ -140,9 +145,52 @@ class MapControllerTest extends TestCase
         $location = $locations->firstWhere('nama_kelompok', 'Kelompok Tahun Lama');
 
         $this->assertNotNull($location);
-        $this->assertSame(2026, $location['tahun_pembinaan']);
         $this->assertNull($location['tahun_pembentukan']);
         $this->assertNull($location['tahun_monitoring']);
+    }
+
+    public function test_map_and_group_detail_show_years_from_recorded_group_activities(): void
+    {
+        $kelompok = Kelompok::create([
+            'nama_kelompok' => 'Kelompok Dengan Riwayat Kegiatan',
+            'tahun_pembentukan' => 2019,
+            'latitude' => '-0.9012000',
+            'longitude' => '119.8701000',
+        ]);
+        KegiatanKelompok::create([
+            'kelompok_id' => $kelompok->id,
+            'jenis_kegiatan' => 'Peningkatan Kapasitas',
+            'tanggal_kegiatan' => '2024-05-10',
+        ]);
+        KegiatanKelompok::create([
+            'kelompok_id' => $kelompok->id,
+            'jenis_kegiatan' => 'Pemberian Bantuan',
+            'tanggal_kegiatan' => '2025-03-20',
+        ]);
+        KegiatanKelompok::create([
+            'kelompok_id' => $kelompok->id,
+            'jenis_kegiatan' => 'Monitoring',
+            'tanggal_kegiatan' => '2026-07-14',
+        ]);
+
+        $location = $this->get(route('kelompok.map'))->viewData('locations')->first();
+
+        $this->assertSame(2019, $location['tahun_pembentukan']);
+        $this->assertSame(2024, $location['tahun_peningkatan_kapasitas']);
+        $this->assertSame(2025, $location['tahun_pemberian_bantuan']);
+        $this->assertSame(2026, $location['tahun_monitoring']);
+
+        $this->get(route('kelompok.show', $kelompok))
+            ->assertOk()
+            ->assertSee('Tahun Pembentukan')
+            ->assertSee('Tahun Peningkatan Kapasitas')
+            ->assertSee('Tahun Pemberian Bantuan')
+            ->assertSee('Tahun Monitoring')
+            ->assertSee('2019')
+            ->assertSee('2024')
+            ->assertSee('2025')
+            ->assertSee('2026')
+            ->assertDontSee('Tahun Pembinaan');
     }
 
     public function test_group_coordinates_must_be_provided_together(): void
